@@ -1,0 +1,223 @@
+/* Travencia_Project/client/css/style.css */
+
+/* Global Reset and Utilities */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background-color: #f4f7f6;
+    color: #333;
+    line-height: 1.6;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 80px auto 40px auto; /* Adjust for fixed navbar */
+    padding: 0 20px;
+}
+
+/* 1. Navbar Styling */
+.navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 50px;
+    background-color: #007bff; /* Travencia blue */
+    color: white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    z-index: 1000;
+}
+
+.navbar .logo {
+    font-size: 1.8em;
+    font-weight: bold;
+}
+
+.navbar nav a {
+    color: white;
+    text-decoration: none;
+    margin-left: 25px;
+    font-size: 1.1em;
+    transition: color 0.3s;
+}
+
+.navbar nav a:hover {
+    color: #ffd700; /* Gold accent */
+}
+
+/* 2. Hero Search Section */
+.hero-search {
+    text-align: center;
+    padding: 60px 0 40px;
+    background-color: #e9f7ff;
+    border-radius: 8px;
+    margin-bottom: 40px;
+}
+
+.hero-search h1 {
+    font-size: 2.5em;
+    margin-bottom: 10px;
+    color: #0056b3;
+}
+
+.search-box {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+}
+
+.search-box input {
+    padding: 12px 20px;
+    width: 400px;
+    max-width: 70%;
+    border: 2px solid #007bff;
+    border-radius: 5px 0 0 5px;
+    font-size: 1em;
+}
+
+.search-box button {
+    padding: 12px 25px;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 0 5px 5px 0;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.search-box button:hover {
+    background-color: #0056b3;
+}
+
+/* 3. Featured Card Grid */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 30px;
+}
+
+.place-card {
+    background-color: white;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.3s;
+}
+
+.place-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+}
+
+.place-card img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+}
+
+.place-card h3 {
+    padding: 10px 15px 5px;
+    color: #0056b3;
+}
+
+.price-labels {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 15px 15px;
+    font-weight: bold;
+    font-size: 0.95em;
+}
+
+.local-price {
+    color: green;
+}
+
+.tourist-price {
+    color: red;
+}
+
+/* 4. Popular Destinations - Horizontal Scroll */
+.horizontal-scroll-container {
+    display: flex;
+    overflow-x: scroll;
+    padding: 15px 0;
+    gap: 20px;
+}
+
+/* Ensure cards in the popular section are sized correctly */
+.horizontal-scroll-container .place-card {
+    flex: 0 0 300px; /* Fixed width for horizontal scrolling */
+}
+
+
+/* 5. Floating Chatbot */
+.floating-chatbot-btn {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background-color: #28a745; /* Green */
+    color: white;
+    border: none;
+    border-radius: 50px;
+    padding: 15px 20px;
+    font-size: 1.1em;
+    cursor: pointer;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    z-index: 999;
+}
+
+.chatbot-window {
+    position: fixed;
+    bottom: 100px;
+    right: 30px;
+    width: 300px;
+    height: 400px;
+    background-color: white;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+}
+/* Travencia_Project/client/css/style.css (Add this section) */
+
+.chat-messages {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+    margin-bottom: 10px;
+}
+
+.chat-message {
+    padding: 8px 12px;
+    border-radius: 15px;
+    max-width: 80%;
+    margin-bottom: 8px;
+    font-size: 0.9em;
+}
+
+.user-message {
+    background-color: #007bff;
+    color: white;
+    margin-left: auto; /* Aligns to the right */
+}
+
+.bot-message {
+    background-color: #f1f0f0;
+    color: #333;
+    margin-right: auto; /* Aligns to the left */
+}
+
+/* Add media queries for better responsiveness later */

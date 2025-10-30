@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intelligence Project Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f7f9; }
+        .tab-button { transition: all 0.2s; }
+        .chatbot-container { max-height: 400px; }
+        .chatbot-messages { max-height: 300px; overflow-y: auto; scroll-behavior: smooth; }
+        .star-rating input { display: none; }
+        .star-rating label { font-size: 1.5rem; color: #ccc; cursor: pointer; transition: color 0.2s; }
+        .star-rating input:checked ~ label,
+        .star-rating label:hover,
+        .star-rating label:hover ~ label { color: #facc15; }
+        /* ensures the star clicked and those before it stay yellow */
+        .star-rating input:checked + label { color: #facc15; }
+        .star-rating:not(:hover) input:checked ~ label { color: #facc15; }
+    </style>
+</head>
+<body class="min-h-screen pt-16">
+    
+    <!-- Fixed Header and Navigation Bar -->
+    <header class="fixed top-0 left-0 right-0 bg-white shadow-lg z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo/Brand -->
+                <a href="/" class="text-2xl font-bold text-indigo-600">Local Intelligence</a>
+                
+                <!-- Navigation Menu -->
+                <nav class="flex space-x-2 sm:space-x-4">
+                    <button id="tab-dashboard" onclick="loadContent('dashboard', 'dashboard')" class="tab-button px-3 py-2 text-sm font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-700">Dashboard</button>
+                    <button id="tab-explore" onclick="loadContent('explore', 'explore')" class="tab-button px-3 py-2 text-sm font-medium rounded-lg text-gray-700 hover:bg-gray-100">Explore Places</button>
+                    <a href="/compare" class="tab-button px-3 py-2 text-sm font-medium rounded-lg text-gray-700 hover:bg-gray-100">Compare Prices</a>
+                    <button id="tab-profile" onclick="loadContent('profile', 'profile')" class="tab-button px-3 py-2 text-sm font-medium rounded-lg text-gray-700 hover:bg-gray-100">Profile</button>
+                    <button id="tab-contact" onclick="loadContent('contact', 'contact')" class="tab-button px-3 py-2 text-sm font-medium rounded-lg text-gray-700 hover:bg-gray-100">Contact</button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main id="content-container" class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 flex">
+        <!-- Content will be injected here -->
+    </main>
+    
+    <!-- Chatbot Container (Fixed on the right) -->
+    <aside id="chatbot-widget" class="fixed right-4 bottom-4 w-full max-w-sm bg-white rounded-xl shadow-2xl border border-gray-200 z-20 chatbot-container">
+        <div class="p-4 border-b bg-indigo-50 rounded-t-xl cursor-pointer flex justify-between items-center" onclick="toggleChatbot()">
+            <h3 class="text-lg font-bold text-indigo-700">Chatbot Assistant</h3>
+            <span class="text-indigo-600 font-extrabold text-xl" id="chatbot-toggle-icon">-</span>
+        </div>
+
+        <div id="chatbot-body" class="p-4 space-y-4">
+            <div id="chatbot-messages" class="chatbot-messages space-y-3">
+                <!-- Initial Message -->
+                <div class="flex justify-start">
+                    <div class="bg-indigo-100 text-indigo-800 p-3 rounded-xl rounded-tl-none max-w-xs shadow">
+                        Hello! I'm your Local Intelligence Assistant. Ask me anything about the places or features here.
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex space-x-2">
+                <input type="text" id="chatbot-input" placeholder="Ask a question..." class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                <button onclick="handleChatbotQuery()" class="bg-indigo-600 text-white p-3 rounded-lg hover:bg-indigo-700 transition duration-150" id="chatbot-send-btn">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // --- CONSTANTS ---
+        const API_BASE_URL = 'http://localhost:3000/api';
+        const CHATBOT_PLACE_URL = `${API_BASE_URL}/chat/place`;
+        
+        let currentPlaceId = null; // Stores the ID of the place currently being viewed
+        let activeTab = 'dashboard';
+        let isChatbotMinimized = false;
+
+        // --- CORE UI LOGIC ---
+
+        function toggleChatbot() {
+            const body = document.getElementById('chatbot-body');
+            const icon = document.getElementById('chatbot-toggle-icon');
+            isChatbotMinimized = !isChatbotMinimized;
+            body.style.display = isChatbotMinimized ? 'none' : 'block';
+            icon.textContent = isChatbotMinimized ? '+' : '-';
+        }
+
+        function updateActiveTabButton(tabName) {
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'hover:bg-indigo-700');
+                btn.classList.add('text-gray-700', 'hover:bg-gray-100');
+            });
+
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-gray-700', 'hover:bg-gray-100');
+                activeBtn.classList.add('bg-indigo-600', 'text-white', 'hover:bg-indigo-700');
+            }
+        }
+
+        async function loadContent(contentId, tabName) {
+            activeTab = tabName;
+            updateActiveTabButton(tabName);
+            const container = document.getElementById('content-container');
+            container.innerHTML = `<div class="w-full text-center py-10 text-xl text-gray-500" id="loading-spinner">Loading...</div>`;
+            currentPlaceId = null; // Clear place context
+
+            // Handle URL path changes for routing
+            if (contentId.startsWith('explore#')) {
+                const parts = contentId.split('#');
+                currentPlaceId = parts[1];
+                await loadPlaceDetails(currentPlaceId);
+            } else if (contentId === 'explore') {
+                await loadExplorePlacesList();
+            } else {
+                // Default content (Dashboard, Profile, Contact)
+                renderStaticContent(contentId);
+            }
+        }
+
+        function renderStaticContent(id) {
+            const container = document.getElementById('content-container');
+            let html = '';
+
+            if (id === 'dashboard') {
+                html = `
+                    <div class="w-full max-w-4xl mx-auto bg-white rounded-xl shadow-2xl p-8 space-y-8">
+                        <header class="text-center">
+                            <h1 class="text-4xl font-extrabold text-indigo-700">Welcome to Your Dashboard</h1>
+                            <p class="mt-2 text-lg text-gray-500">Quick access to all local intelligence features.</p>
+                        </header>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="p-6 bg-indigo-50 border border-indigo-200 rounded-xl shadow-md">
+                                <h3 class="text-xl font-bold text-indigo-600 mb-2">Explore Local Gems</h3>
+                                <p class="text-gray-600 mb-4">Discover historical sites, timings, and get user ratings & comments.</p>
+                                <button onclick="loadContent('explore', 'explore')" class="w-full text-center bg-indigo-600 text-white font-semibold py-3 px-6 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300">
+                                    Start Exploring
+                                </button>
+                            </div>
+
+                            <a href="/compare" class="p-6 bg-green-50 border border-green-200 rounded-xl shadow-md block">
+                                <h3 class="text-xl font-bold text-green-600 mb-2">Price Comparison</h3>
+                                <p class="text-gray-600 mb-4">Compare product prices against benchmarks and rate vendors.</p>
+                                <div class="w-full text-center bg-green-600 text-white font-semibold py-3 px-6 rounded-lg shadow-lg hover:bg-green-700 transition duration-300">
+                                    Go to Compare
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                `;
+            } else if (id === 'profile') {
+                html = `
+                    <div class="w-full max-w-2xl mx-auto bg-white rounded-xl shadow-2xl p-8 space-y-6">
+                        <h2 class="text-3xl font-bold text-gray-800 border-b pb-4">User Profile Information</h2>
+                        <div class="space-y-4">
+                            <p class="text-lg text-gray-700"><span class="font-semibold">User ID:</span> AnonymousUser12345</p>
+                            <p class="text-lg text-gray-700"><span class="font-semibold">Account Status:</span> Active</p>
+                            <p class="text-lg text-gray-700"><span class="font-semibold">Favorite Region:</span> Mysore (Hypothetical)</p>
+                            <p class="text-lg text-gray-700">This is where detailed user data (ratings contributed, favorite places) would be displayed if authentication were implemented.</p>
+                        </div>
+                    </div>
+                `;
+            } else if (id === 'contact') {
+                html = `
+                    <div class="w-full max-w-2xl mx-auto bg-white rounded-xl shadow-2xl p-8 space-y-6">
+                        <h2 class="text-3xl font-bold text-gray-800 border-b pb-4">Contact & Support</h2>
+                        <p class="text-lg text-gray-700">If you have any questions or feedback, please reach out to our support team.</p>
+                        <ul class="space-y-3 text-lg text-gray-600">
+                            <li class="flex items-center space-x-3"><span class="font-semibold text-gray-800">Email:</span> support@localintelligence.in</li>
+                            <li class="flex items-center space-x-3"><span class="font-semibold text-gray-800">Phone:</span> +91 98765 43210</li>
+                            <li class="flex items-center space-x-3"><span class="font-semibold text-gray-800">Address:</span> Innovation Hub, Bengaluru, India</li>
+                        </ul>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        // --- EXPLORE PLACES LOGIC (LIST VIEW) ---
+
+        async function loadExplorePlacesList() {
+            const container = document.getElementById('content-container');
+            try {
+                const response = await fetch(`${API_BASE_URL}/places`);
+                if (!response.ok) throw new Error('Failed to fetch places.');
+                const places = await response.json();
+
+                let html = `
+                    <div class="w-full max-w-7xl mx-auto">
+                        <h2 class="text-3xl font-extrabold text-gray-800 mb-6 border-b pb-3">Explore Places in India</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                `;
+
+                places.forEach(place => {
+                    html += `
+                        <div class="bg-white rounded-xl shadow-lg hover:shadow-xl transition duration-300 overflow-hidden">
+                            <div class="p-4">
+                                <h3 class="text-xl font-bold text-indigo-700 mb-1">${place.name}</h3>
+                                <p class="text-sm text-gray-500 mb-3">${place.location}</p>
+                                <p class="text-gray-600 line-clamp-3 mb-4">${place.about}</p>
+                                <button onclick="loadContent('explore#${place._id}', 'explore')" class="w-full bg-indigo-500 text-white font-semibold py-2 rounded-lg hover:bg-indigo-600 transition duration-150">
+                                    View Details
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+                container.innerHTML = html;
+            } catch (error) {
+                console.error("Error loading places:", error);
+                container.innerHTML = `<div class="w-full text-center py-10 text-xl text-red-500">Error loading places. Check server connection.</div>`;
+            }
+        }
+
+        // --- EXPLORE PLACES LOGIC (DETAIL VIEW) ---
+
+        function getStarRatingHTML(avgScore) {
+            const fullStars = Math.floor(avgScore);
+            const halfStar = (avgScore % 1) >= 0.5;
+            let stars = '';
+            for (let i = 0; i < 5; i++) {
+                if (i < fullStars) {
+                    stars += '<span class="text-yellow-400">★</span>';
+                } else if (i === fullStars && halfStar) {
+                    stars += '<span class="text-yellow-400">½</span>'; // Simple half star representation
+                } else {
+                    stars += '<span class="text-gray-300">★</span>';
+                }
+            }
+            return stars;
+        }
+
+        async function fetchPlaceDetails(placeId) {
+            const detailsResponse = await fetch(`${API_BASE_URL}/places/${placeId}`);
+            if (!detailsResponse.ok) throw new Error('Failed to fetch place details.');
+            const place = await detailsResponse.json();
+
+            const commentsResponse = await fetch(`${API_BASE_URL}/places/comments/${placeId}`);
+            if (!commentsResponse.ok) throw new Error('Failed to fetch comments.');
+            const comments = await commentsResponse.json();
+            
+            return { place, comments };
+        }
+
+        async function loadPlaceDetails(placeId) {
+            const container = document.getElementById('content-container');
+            container.innerHTML = `<div class="w-full text-center py-10 text-xl text-gray-500">Loading details...</div>`;
+
+            try {
+                const { place, comments } = await fetchPlaceDetails(placeId);
+                currentPlaceId = place._id; // Set current context
+
+                const avgRating = place.total_reviews > 0 ? (place.total_score / place.total_reviews).toFixed(1) : 'N/A';
+                const ratingCount = place.total_reviews || 0;
+
+                const commentsHtml = comments.map(c => `
+                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-200">
+                        <div class="font-bold text-indigo-600">User Comment</div>
+                        <div class="text-sm text-gray-500 mb-1">${new Date(c.timestamp).toLocaleDateString()}</div>
+                        <p class="text-gray-700">${c.comment}</p>
+                    </div>
+                `).join('');
+
+                let html = `
+                    <div class="w-full max-w-6xl mx-auto space-y-8">
+                        <button onclick="loadContent('explore', 'explore')" class="text-indigo-600 hover:text-indigo-800 font-semibold flex items-center mb-6">
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            Back to List
+                        </button>
+
+                        <!-- Place Header -->
+                        <div class="bg-white rounded-xl shadow-2xl p-6">
+                            <h1 class="text-4xl font-extrabold text-gray-800">${place.name}</h1>
+                            <p class="text-xl text-indigo-600 mt-2">${place.location}</p>
+                            <div class="flex items-center space-x-2 mt-2">
+                                <div class="text-2xl">${getStarRatingHTML(parseFloat(avgRating) || 0)}</div>
+                                <span class="text-gray-600 font-semibold text-lg">(${avgRating} / 5)</span>
+                                <span class="text-gray-500">(${ratingCount} Reviews)</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Details Grid -->
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            
+                            <!-- Left Column: History & Photo -->
+                            <div class="lg:col-span-2 space-y-6">
+                                <div class="bg-white p-6 rounded-xl shadow-lg space-y-4">
+                                    <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">About & History</h2>
+                                    <p class="text-gray-700">${place.about}</p>
+                                    <p class="text-gray-700 font-medium">${place.history}</p>
+                                </div>
+                                
+                                <!-- Photo Placeholder -->
+                                <div class="bg-gray-200 rounded-xl shadow-lg p-6 text-center h-64 flex items-center justify-center">
+                                    <span class="text-gray-500 text-lg">Image Placeholder: ${place.image_url}</span>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Info & Action -->
+                            <div class="space-y-6">
+                                <!-- Opening Times & Dress Code -->
+                                <div class="bg-white p-6 rounded-xl shadow-lg space-y-3">
+                                    <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">Key Information</h2>
+                                    <p class="text-gray-700"><span class="font-semibold">Timings:</span> ${place.opening_time} - ${place.closing_time}</p>
+                                    <p class="text-gray-700"><span class="font-semibold">Dress Code:</span> ${place.dress_code}</p>
+                                    <p class="text-gray-700"><span class="font-semibold">Location:</span> <a href="${place.map_url}" target="_blank" class="text-blue-500 hover:underline">View on Map</a></p>
+                                </div>
+
+                                <!-- User Rating Form -->
+                                <div class="bg-white p-6 rounded-xl shadow-lg">
+                                    <h2 class="text-2xl font-bold text-gray-800 mb-4">Rate This Place</h2>
+                                    <form onsubmit="event.preventDefault(); handleRatingSubmission(event, '${place._id}');" class="space-y-4">
+                                        <div class="flex items-center justify-center space-x-2 star-rating">
+                                            <input type="radio" id="star5" name="rating" value="5" required /><label for="star5" title="5 stars">★</label>
+                                            <input type="radio" id="star4" name="rating" value="4" /><label for="star4" title="4 stars">★</label>
+                                            <input type="radio" id="star3" name="rating" value="3" /><label for="star3" title="3 stars">★</label>
+                                            <input type="radio" id="star2" name="rating" value="2" /><label for="star2" title="2 stars">★</label>
+                                            <input type="radio" id="star1" name="rating" value="1" /><label for="star1" title="1 star">★</label>
+                                        </div>
+                                        <button type="submit" class="w-full bg-yellow-500 text-white font-semibold py-2 rounded-lg hover:bg-yellow-600 transition duration-150">Submit Rating</button>
+                                        <p id="rating-status" class="text-center text-sm font-semibold"></p>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Comments Section -->
+                        <div class="bg-white p-6 rounded-xl shadow-2xl space-y-4">
+                            <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">User Comments</h2>
+                            
+                            <!-- Comment Submission Form -->
+                            <form onsubmit="event.preventDefault(); handleCommentSubmission(event, '${place._id}');" class="space-y-3 p-4 bg-gray-50 rounded-lg border">
+                                <textarea id="comment-text" class="w-full p-2 border rounded-lg focus:ring-indigo-500 focus:border-indigo-500" rows="3" placeholder="Share your experience..." required></textarea>
+                                <button type="submit" class="bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-700 transition duration-150">Post Comment</button>
+                                <p id="comment-status" class="text-sm font-semibold"></p>
+                            </form>
+
+                            <!-- Existing Comments -->
+                            <div id="place-comments-list" class="space-y-3 pt-4">
+                                ${commentsHtml.length > 0 ? commentsHtml : '<p class="text-gray-500 text-center py-4">No comments yet. Be the first!</p>'}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+
+            } catch (error) {
+                console.error("Error loading place details:", error);
+                container.innerHTML = `<div class="w-full text-center py-10 text-xl text-red-500">Error loading details for this place.</div>`;
+            }
+        }
+
+        // --- RATING & COMMENT SUBMISSION LOGIC ---
+
+        async function handleRatingSubmission(event, placeId) {
+            const statusElement = document.getElementById('rating-status');
+            const formData = new FormData(event.target);
+            const rating = formData.get('rating');
+
+            statusElement.className = 'text-center text-sm font-semibold text-gray-500';
+            statusElement.textContent = 'Submitting rating...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/places/rate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ placeId, rating: parseInt(rating) })
+                });
+
+                if (!response.ok) throw new Error('Failed to update rating on the server.');
+
+                statusElement.className = 'text-center text-sm font-semibold text-green-600';
+                statusElement.textContent = 'Rating submitted successfully!';
+                
+                // Refresh the details section to show the new average rating
+                setTimeout(() => loadContent(`explore#${placeId}`, 'explore'), 1500);
+
+            } catch (error) {
+                console.error("Rating submission error:", error);
+                statusElement.className = 'text-center text-sm font-semibold text-red-600';
+                statusElement.textContent = 'Error: Could not submit rating.';
+            }
+        }
+
+        async function handleCommentSubmission(event, placeId) {
+            const commentTextarea = document.getElementById('comment-text');
+            const comment = commentTextarea.value.trim();
+            const statusElement = document.getElementById('comment-status');
+
+            if (!comment) return;
+
+            statusElement.className = 'text-sm font-semibold text-gray-500';
+            statusElement.textContent = 'Posting comment...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/places/comment`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ placeId, comment, user: 'AnonymousUser' }) // Using a placeholder user
+                });
+
+                if (!response.ok) throw new Error('Failed to post comment.');
+
+                statusElement.className = 'text-sm font-semibold text-green-600';
+                statusElement.textContent = 'Comment posted successfully!';
+                commentTextarea.value = ''; // Clear input
+
+                // Refresh the details section to show the new comment
+                setTimeout(() => loadContent(`explore#${placeId}`, 'explore'), 1000); 
+
+            } catch (error) {
+                console.error("Comment submission error:", error);
+                statusElement.className = 'text-sm font-semibold text-red-600';
+                statusElement.textContent = 'Error: Could not post comment.';
+            }
+        }
+
+
+        // --- CHATBOT LOGIC ---
+
+        function appendMessage(sender, text, isError = false) {
+            const messagesDiv = document.getElementById('chatbot-messages');
+            const alignClass = sender === 'user' ? 'justify-end' : 'justify-start';
+            const bgClass = sender === 'user' ? 'bg-indigo-500 text-white rounded-tr-none' : (isError ? 'bg-red-100 text-red-800 rounded-tl-none' : 'bg-indigo-100 text-indigo-800 rounded-tl-none');
+            
+            const messageHtml = `
+                <div class="flex ${alignClass}">
+                    <div class="p-3 rounded-xl max-w-xs shadow ${bgClass}">
+                        ${text}
+                    </div>
+                </div>
+            `;
+            messagesDiv.innerHTML += messageHtml;
+            messagesDiv.scrollTop = messagesDiv.scrollHeight; // Scroll to bottom
+        }
+
+        async function handleChatbotQuery() {
+            const input = document.getElementById('chatbot-input');
+            const button = document.getElementById('chatbot-send-btn');
+            const query = input.value.trim();
+
+            if (!query) return;
+
+            appendMessage('user', query);
+            input.value = '';
+            button.disabled = true;
+            button.innerHTML = '<svg class="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0020 8m-4.595 1.405A8 8 0 004 16"></path></svg>'; // Spinner
+
+            // Determine context
+            let context = '';
+            if (activeTab === 'explore' && currentPlaceId) {
+                // Inform the chatbot which place the user is looking at
+                try {
+                    const response = await fetch(`${API_BASE_URL}/places/${currentPlaceId}`);
+                    const place = await response.json();
+                    context = `I am currently viewing the place '${place.name}' in ${place.location}. Answer my question based on this place, using your search tool to provide up-to-date and useful information about it.`;
+                } catch (e) {
+                    console.error("Failed to get place context:", e);
+                    context = 'I am viewing a detailed travel feature page. Answer my question based on the location/feature I ask about.';
+                }
+            } else {
+                context = 'I am viewing the main dashboard features. Answer my question about the features of this "Local Intelligence" application.';
+            }
+
+            const fullPrompt = `${context}\n\nMy Question: ${query}`;
+            
+            try {
+                const response = await fetch(CHATBOT_PLACE_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: fullPrompt })
+                });
+
+                if (!response.ok) throw new Error('API request failed with status ' + response.status);
+
+                const data = await response.json();
+                const aiResponseText = data.text || "Sorry, I couldn't generate a response right now.";
+                
+                appendMessage('ai', aiResponseText);
+
+            } catch (error) {
+                console.error("Chatbot query error:", error);
+                appendMessage('ai', 'Error: The chatbot server is unreachable or failed to respond.', true);
+            } finally {
+                button.disabled = false;
+                button.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+            }
+        }
+
+        // --- INITIALIZATION ---
+
+        window.onload = () => {
+            // Check for deep link/hash routing on load
+            if (window.location.hash.startsWith('#explore')) {
+                const hashPart = window.location.hash.substring(1); // remove '#'
+                loadContent(hashPart, 'explore');
+            } else {
+                loadContent('dashboard', 'dashboard');
+            }
+        };
+    </script>
+</body>
+</html>

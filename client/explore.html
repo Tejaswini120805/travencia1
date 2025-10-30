@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Destination Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        }
+        .prose-custom {
+            max-width: none;
+        }
+        /* Star rating style */
+        .rating-stars input { display: none; }
+        .rating-stars label {
+            cursor: pointer;
+            width: 30px;
+            font-size: 1.5rem;
+            color: #ccc;
+            transition: color 0.2s;
+        }
+        .rating-stars label:before {
+            content: '★';
+        }
+        .rating-stars input:checked ~ label,
+        .rating-stars label:hover,
+        .rating-stars label:hover ~ label {
+            color: #ffc107;
+        }
+        .rating-stars {
+            display: flex;
+            flex-direction: row-reverse;
+            justify-content: flex-end;
+        }
+        .rating-stars > input:checked + label {
+            color: #ffc107;
+        }
+        .review-card {
+            border-left: 4px solid #4f46e5;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 min-h-screen">
+
+    <div id="app" class="max-w-7xl mx-auto">
+        <header class="text-center mb-8 bg-indigo-700 p-8 rounded-xl card text-white">
+            <h1 class="text-4xl font-extrabold tracking-tight">Global Destination Explorer</h1>
+            <p class="mt-2 text-indigo-200">Search any landmark, get details, and share your travel insights.</p>
+            <p class="mt-4 text-xs font-light">
+                <span class="opacity-75">Authenticated User ID: </span>
+                <span id="currentUserDisplay" class="font-medium text-indigo-100">...</span>
+            </p>
+        </header>
+
+        <!-- Main Layout: Sidebar (Search/Reviews) and Content (Details) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+            <!-- Left Column: Search & Reviews -->
+            <div class="lg:col-span-1 space-y-8">
+                
+                <!-- Search Input -->
+                <div class="card bg-white p-6 rounded-xl border-t-4 border-indigo-500">
+                    <h2 class="text-xl font-semibold mb-3 text-indigo-700">1. Discover a Place</h2>
+                    <div class="flex gap-2">
+                        <input
+                            type="text"
+                            id="searchQuery"
+                            placeholder="E.g., Colosseum, Rome or Kyoto"
+                            class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150"
+                            onkeydown="if(event.key === 'Enter') handleSearch()"
+                        >
+                        <button
+                            onclick="handleSearch()"
+                            id="searchButton"
+                            class="bg-indigo-600 text-white font-semibold p-3 rounded-lg hover:bg-indigo-700 transition duration-150 disabled:bg-indigo-300"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Comment & Rating Form -->
+                <div id="commentFormContainer" class="card bg-white p-6 rounded-xl hidden border-t-4 border-green-500">
+                    <h2 class="text-xl font-semibold mb-3 text-green-700">2. Share Your Insight</h2>
+                    
+                    <label class="block text-gray-700 mb-1">Your Rating</label>
+                    <div class="rating-stars mb-4" id="ratingStars">
+                        <input type="radio" id="star5" name="rating" value="5" /><label for="star5" title="5 stars"></label>
+                        <input type="radio" id="star4" name="rating" value="4" /><label for="star4" title="4 stars"></label>
+                        <input type="radio" id="star3" name="rating" value="3" /><label for="star3" title="3 stars"></label>
+                        <input type="radio" id="star2" name="rating" value="2" /><label for="star2" title="2 stars"></label>
+                        <input type="radio" id="star1" name="rating" value="1" /><label for="star1" title="1 stars"></label>
+                    </div>
+
+                    <label for="commentText" class="block text-gray-700 mb-1">Your Review</label>
+                    <textarea id="commentText" rows="3" placeholder="What did you love or dislike about this destination?" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 mb-4"></textarea>
+                    
+                    <button
+                        onclick="submitComment()"
+                        id="submitCommentButton"
+                        class="w-full bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition duration-150 disabled:bg-green-300 shadow-md hover:shadow-lg"
+                    >
+                        Submit Review
+                    </button>
+                    <div id="statusMessage" class="mt-3 text-sm text-center font-medium hidden"></div>
+                </div>
+
+                <!-- Comments Display -->
+                <div id="commentsSection" class="card bg-white p-6 rounded-xl hidden border-t-4 border-gray-400">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Traveler Reviews (<span id="commentCount">0</span>)</h2>
+                    <div id="commentsList" class="space-y-4">
+                        <p class="text-gray-500 text-sm" id="initialCommentsMsg">Search a place to load reviews.</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Place Information -->
+            <div class="lg:col-span-2">
+                <div class="card bg-white p-8 rounded-xl min-h-[600px] border-t-4 border-indigo-500">
+                    <div id="placeContent" class="space-y-6">
+                        
+                        <h2 id="placeTitle" class="text-3xl font-bold text-gray-800 hidden"></h2>
+
+                        <div id="initialPrompt" class="text-center p-12 text-gray-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                            </svg>
+                            <p class="text-xl font-semibold">Start your journey!</p>
+                            <p class="mt-2">Use the search bar to find and explore any destination globally.</p>
+                        </div>
+
+                        <!-- Loading Indicators -->
+                        <div id="loadingIndicator" class="hidden text-center p-12">
+                            <div class="w-16 h-16 border-4 border-indigo-200 border-t-indigo-500 rounded-full animate-spin mx-auto mb-4"></div>
+                            <p class="text-indigo-600 font-medium">Discovering destination details and generating visualization...</p>
+                        </div>
+                        
+                        <div id="errorMessage" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
+                            <strong class="font-bold">Error:</strong>
+                            <span id="errorText" class="block sm:inline">An unexpected error occurred.</span>
+                        </div>
+
+                        <!-- Place Image -->
+                        <div id="imageContainer" class="hidden rounded-xl overflow-hidden shadow-xl h-96 w-full">
+                            <img id="placeImage" src="" alt="Generated image of the place" class="w-full h-full object-cover transition duration-300 hover:scale-[1.02]">
+                        </div>
+
+                        <!-- Place Details (History, Timings, Rating) -->
+                        <div id="detailsContainer" class="hidden space-y-8 pt-4">
+                            <section>
+                                <h3 class="text-2xl font-semibold border-b pb-2 text-indigo-700 mb-3">Overview & History</h3>
+                                <div id="placeHistory" class="prose-custom text-gray-700 leading-relaxed"></div>
+                            </section>
+
+                            <section>
+                                <h3 class="text-2xl font-semibold border-b pb-2 text-indigo-700 mb-3">Key Information</h3>
+                                <ul id="placeInfo" class="text-gray-700 space-y-2 grid grid-cols-1 md:grid-cols-2">
+                                    <!-- Info injected here -->
+                                </ul>
+                            </section>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase Imports and Setup -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, query, where, addDoc, onSnapshot, setLogLevel, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL VARIABLES (Provided by Canvas Environment) ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        setLogLevel('Debug');
+        
+        let db = null;
+        let auth = null;
+        let currentUserId = 'unknown';
+        let isAuthReady = false;
+
+        if (Object.keys(firebaseConfig).length > 0) {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            // Authentication setup
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    currentUserId = user.uid;
+                } else if (initialAuthToken) {
+                    try {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                        currentUserId = auth.currentUser.uid;
+                    } catch (error) {
+                        console.error("Custom Auth Token Error. Signing in anonymously.", error);
+                        await signInAnonymously(auth);
+                        currentUserId = auth.currentUser.uid;
+                    }
+                } else {
+                    await signInAnonymously(auth);
+                    currentUserId = auth.currentUser.uid;
+                }
+                isAuthReady = true;
+                console.log("Firebase Auth Ready. User ID:", currentUserId);
+                document.getElementById('currentUserDisplay').textContent = currentUserId;
+            });
+        } else {
+            console.warn("Firebase config not available. Database functions will not work.");
+        }
+        
+        // Expose to global scope for use in the main script
+        window.db = db;
+        window.auth = auth;
+        window.appId = appId;
+        window.getUserId = () => currentUserId; 
+        window.getIsAuthReady = () => isAuthReady;
+        
+        // CRITICAL FIX: Expose Firestore utility functions to the window object
+        window.collection = collection;
+        window.query = query;
+        window.where = where;
+        window.addDoc = addDoc;
+        window.onSnapshot = onSnapshot;
+        window.Timestamp = Timestamp;
+    </script>
+
+    <!-- Main Application Logic -->
+    <script>
+        // --- API Configuration ---
+        const apiKey = "";
+        const GEMINI_TEXT_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const IMAGEN_URL = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+        
+        // --- UI Elements ---
+        const searchQueryInput = document.getElementById('searchQuery');
+        const searchButton = document.getElementById('searchButton');
+        const placeTitle = document.getElementById('placeTitle');
+        const placeHistory = document.getElementById('placeHistory');
+        const placeInfo = document.getElementById('placeInfo');
+        const placeImage = document.getElementById('placeImage');
+        const imageContainer = document.getElementById('imageContainer');
+        const detailsContainer = document.getElementById('detailsContainer');
+        const commentFormContainer = document.getElementById('commentFormContainer');
+        const commentsSection = document.getElementById('commentsSection');
+        const commentTextarea = document.getElementById('commentText');
+        const ratingStars = document.getElementById('ratingStars');
+        const submitCommentButton = document.getElementById('submitCommentButton');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const commentsList = document.getElementById('commentsList');
+        const commentCountDisplay = document.getElementById('commentCount');
+        const initialPrompt = document.getElementById('initialPrompt');
+        const statusMessage = document.getElementById('statusMessage');
+
+        // --- State ---
+        let currentPlace = '';
+
+        // --- API Helper Functions ---
+
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response;
+                } catch (error) {
+                    if (attempt === maxRetries - 1) {
+                        throw error;
+                    }
+                    const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        // 1. Fetch place details (History, Info, Rating) using Gemini + Grounding
+        async function fetchPlaceDetails(query) {
+            const systemPrompt = `You are a world-class travel guide. Provide a concise, structured summary about the requested place.
+            1. **History/Description:** Provide a 3-4 sentence overview of its history and significance.
+            2. **Key Information:** Provide key facts like average public rating (if found), official website (if found), and general opening/closing times (if found). If specific data is not found, state it as 'N/A'.
+            Format your response clearly using markdown headings for easy parsing.`;
+            
+            const userQuery = `Find the history, average rating, official website, and typical opening and closing times for the famous place: ${query}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                tools: [{ "google_search": {} }], 
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            const options = {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            };
+
+            const response = await fetchWithRetry(GEMINI_TEXT_URL, options);
+            const result = await response.json();
+            
+            const text = result.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            
+            // Simple parsing to separate history and info list
+            const parts = text.split('2. **Key Information:**');
+            const history = parts[0].replace('1. **History/Description:**', '').trim();
+            const infoList = parts.length > 1 ? parts[1].trim() : "Details could not be specifically extracted.";
+            
+            return { history, infoList };
+        }
+
+        // 2. Generate Place Image using Imagen
+        async function generatePlaceImage(query) {
+            const prompt = `A cinematic, highly detailed photograph of the famous landmark or geographical location: "${query}". Ensure the image is aesthetically pleasing, vibrant, and professionally shot.`;
+            
+            const payload = {
+                instances: { prompt: prompt },
+                parameters: { "sampleCount": 1 }
+            };
+
+            const options = {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            };
+
+            const response = await fetchWithRetry(IMAGEN_URL, options);
+            const result = await response.json();
+            
+            if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                return `data:image/png;base64,${result.predictions[0].bytesBase64Encoded}`;
+            }
+            throw new Error("Failed to generate image.");
+        }
+
+        // --- Core Search Logic ---
+
+        async function handleSearch() {
+            if (!window.getIsAuthReady()) {
+                showError("Database not ready. Please wait a moment for authentication.");
+                return;
+            }
+
+            const query = searchQueryInput.value.trim();
+            if (!query) {
+                showError("Please enter a place to search.");
+                return;
+            }
+
+            // Reset UI
+            initialPrompt.classList.add('hidden');
+            placeTitle.textContent = query;
+            placeTitle.classList.remove('hidden');
+            placeHistory.innerHTML = '';
+            placeInfo.innerHTML = '';
+            placeImage.src = '';
+            imageContainer.classList.add('hidden');
+            detailsContainer.classList.add('hidden');
+            commentFormContainer.classList.add('hidden');
+            commentsSection.classList.add('hidden');
+            hideError();
+            showLoading(true);
+
+            currentPlace = query;
+
+            try {
+                // Fetch details and generate image simultaneously
+                const [details, imageUrl] = await Promise.all([
+                    fetchPlaceDetails(query),
+                    generatePlaceImage(query).catch(e => {
+                        console.error("Image generation failed, using placeholder.", e);
+                        return `https://placehold.co/1024x512/374151/ffffff?text=${encodeURIComponent(query)}\n(Image Error)`;
+                    })
+                ]);
+                
+                // Update UI with place details
+                placeHistory.innerHTML = formatMarkdown(details.history);
+                
+                // Clear and repopulate info list with better formatting
+                placeInfo.innerHTML = details.infoList
+                    .split('\n')
+                    .filter(line => line.trim().startsWith('*'))
+                    .map(line => {
+                        const content = line.replace(/^\* /, '');
+                        return `<li class="flex items-start">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-500 mr-2 mt-1 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                                    </svg>
+                                    <span>${content}</span>
+                                </li>`;
+                    })
+                    .join('') || '<li class="text-gray-500">No specific key information was found for this place.</li>';
+
+
+                // Update UI visibility
+                placeImage.src = imageUrl;
+                imageContainer.classList.remove('hidden');
+                detailsContainer.classList.remove('hidden');
+                commentFormContainer.classList.remove('hidden');
+                commentsSection.classList.remove('hidden');
+
+                // Start listening for comments for the new place
+                listenForComments(query);
+
+            } catch (error) {
+                showError(`Could not load details for ${query}. Please check the console for details.`);
+                console.error("Search failed:", error);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // --- Firestore Logic ---
+
+        // 3. Save User Comment and Rating to Firestore
+        async function saveComment(userId, placeName, rating, comment) {
+            const dbInstance = window.db;
+            if (!dbInstance) {
+                showStatus("Database is not initialized.", 'error');
+                return;
+            }
+
+            const commentData = {
+                userId: userId,
+                // Using a unique ID prefix as the username since explicit user selection is removed
+                userName: `Traveler ${userId.substring(0, 8)}...`, 
+                placeName: placeName,
+                rating: parseInt(rating, 10),
+                comment: comment,
+                timestamp: window.Timestamp.now(),
+            };
+
+            try {
+                const collectionPath = `artifacts/${window.appId}/public/data/place_comments`;
+                await window.addDoc(window.collection(dbInstance, collectionPath), commentData);
+                showStatus("Review submitted successfully!", 'success');
+                // Clear form after successful submission
+                commentTextarea.value = '';
+                ratingStars.querySelectorAll('input').forEach(radio => radio.checked = false);
+            } catch (error) {
+                console.error("Error saving comment to Firestore:", error);
+                showStatus("Failed to save review. See console.", 'error');
+            }
+        }
+
+        function submitComment() {
+            const rating = ratingStars.querySelector('input:checked')?.value;
+            const comment = commentTextarea.value.trim();
+            const placeName = currentPlace;
+            const userId = window.getUserId();
+
+            if (!rating || !comment) {
+                showStatus("Please provide both a rating and a comment.", 'error');
+                return;
+            }
+
+            submitCommentButton.disabled = true;
+            saveComment(userId, placeName, rating, comment).finally(() => {
+                submitCommentButton.disabled = false;
+            });
+        }
+
+        // Listen for real-time comments for the current place
+        let unsubscribe = null;
+        function listenForComments(placeName) {
+            if (unsubscribe) {
+                unsubscribe(); // Detach previous listener
+            }
+
+            const dbInstance = window.db;
+            if (!dbInstance) {
+                commentsList.innerHTML = '<p class="text-red-500 text-sm">Database not available.</p>';
+                return;
+            }
+
+            const collectionPath = `artifacts/${window.appId}/public/data/place_comments`;
+            // CRITICAL FIX: Access collection via window
+            const commentsCollectionRef = window.collection(dbInstance, collectionPath);
+            
+            // CRITICAL FIX: Access query and where via window
+            const q = window.query(commentsCollectionRef, window.where("placeName", "==", placeName));
+
+            // CRITICAL FIX: Access onSnapshot via window
+            unsubscribe = window.onSnapshot(q, (snapshot) => {
+                const comments = [];
+                snapshot.forEach((doc) => {
+                    comments.push(doc.data());
+                });
+
+                renderComments(comments);
+            }, (error) => {
+                console.error("Error listening to comments:", error);
+                commentsList.innerHTML = '<p class="text-red-500 text-sm">Failed to load comments.</p>';
+            });
+        }
+        
+        function renderComments(comments) {
+            commentsList.innerHTML = '';
+            commentCountDisplay.textContent = comments.length;
+
+            if (comments.length === 0) {
+                commentsList.innerHTML = '<p class="text-gray-500 text-sm">No reviews yet for this place. Be the first!</p>';
+                return;
+            }
+
+            // Sort by timestamp descending (using in-memory sort)
+            comments.sort((a, b) => {
+                const timeA = a.timestamp?.seconds || 0;
+                const timeB = b.timestamp?.seconds || 0;
+                return timeB - timeA;
+            });
+
+            comments.forEach(comment => {
+                const date = comment.timestamp ? new Date(comment.timestamp.seconds * 1000).toLocaleDateString() : 'N/A';
+                const starIcons = '★'.repeat(comment.rating) + '☆'.repeat(5 - comment.rating);
+                
+                const commentEl = document.createElement('div');
+                commentEl.className = 'p-3 bg-gray-50 border border-gray-200 rounded-lg review-card';
+                commentEl.innerHTML = `
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold text-gray-800">${comment.userName}</span>
+                        <span class="text-yellow-500 font-bold text-lg">${starIcons}</span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-2">${comment.comment}</p>
+                    <div class="text-xs text-gray-400">
+                        Posted: ${date}
+                    </div>
+                `;
+                commentsList.appendChild(commentEl);
+            });
+        }
+
+        // --- Utility Functions ---
+        
+        function showLoading(show) {
+            loadingIndicator.classList.toggle('hidden', !show);
+            searchButton.disabled = show;
+        }
+
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+        }
+
+        function hideError() {
+            errorMessage.classList.add('hidden');
+        }
+
+        function showStatus(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden', 'text-red-500', 'text-green-500');
+            statusMessage.classList.add(type === 'success' ? 'text-green-500' : 'text-red-500');
+            setTimeout(() => {
+                statusMessage.classList.add('hidden');
+            }, 5000);
+        }
+
+        // Simple Markdown to HTML formatting for generated content
+        function formatMarkdown(markdown) {
+            return markdown
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n\s*\n/g, '</p><p>');
+        }
+
+    </script>
+</body>
+</html>

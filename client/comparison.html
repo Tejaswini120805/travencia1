@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Travencia ✈️ - Price Comparison Tool</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* CSS for filters and charts */
+        .filter-bar {
+            background-color: #f0f8ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        .filter-bar label { font-weight: bold; }
+        .filter-bar select {
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        #chart-container {
+            width: 100%;
+            height: 400px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            text-align: center;
+            line-height: 400px; /* For placeholder */
+        }
+        .alternative-card {
+            background-color: #e6ffe6;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 5px solid green;
+        }
+    </style>
+    </head>
+<body>
+    <header class="navbar">...</header> <main class="container">
+        <h1>Detailed Price Comparison</h1>
+        
+        <div class="filter-bar">
+            <label for="place-filter">Select Place:</label>
+            <select id="place-filter">
+                <option value="">All Places</option>
+                </select>
+
+            <label for="category-filter">Select Category:</label>
+            <select id="category-filter">
+                <option value="">All Categories</option>
+                <option value="Entry Ticket">Entry Tickets</option>
+                <option value="Transport">Transport</option>
+                <option value="Food">Food</option>
+                <option value="Souvenir">Souvenirs</option>
+            </select>
+        </div>
+
+        <section>
+            <h2>Comparison Data</h2>
+            <table class="price-table">
+                <thead>
+                    <tr>
+                        <th>Place</th>
+                        <th>Category</th>
+                        <th style="background-color: #e6ffe6;">Local Price (₹)</th>
+                        <th style="background-color: #ffe6e6;">Tourist Price (₹)</th>
+                        <th>Difference (₹)</th>
+                    </tr>
+                </thead>
+                <tbody id="comparison-table-body">
+                    <tr><td colspan="5">Use the filters above to compare prices across attractions.</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section style="margin-top: 40px;">
+            <h2>Visual Comparison</h2>
+            <div id="chart-container">
+                <canvas id="priceChart"></canvas>
+            </div>
+        </section>
+
+        <section style="margin-top: 40px;">
+            <h2>Recommended Cheaper Nearby Alternatives</h2>
+            <div id="alternatives-section">
+                <p>This section will list less-touristy, cheaper options once filtering is applied.</p>
+                </div>
+        </section>
+
+    </main>
+    <script src="js/comparison.js"></script>
+</body>
+</html>

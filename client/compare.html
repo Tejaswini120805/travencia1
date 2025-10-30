@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All-India Local Intelligence (MongoDB Backend)</title>
+    <!-- Tailwind CSS for modern, responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for aesthetic and responsive design */
+        .card {
+            box-shadow: 0 8px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+            border-radius: 12px;
+        }
+        /* Price Recommendation Colors */
+        .good-buy-bg { background-color: #d1fae5; color: #065f46; border: 2px solid #34d399; }
+        .fair-price-bg { background-color: #fef9c3; color: #854d0e; border: 2px solid #facc15; }
+        .expensive-bg { background-color: #fee2e2; color: #991b1b; border: 2px solid #f87171; }
+        
+        /* Star Rating Styles (Visuals for user input) */
+        .star-rating input { display: none; }
+        .star-rating label {
+            font-size: 2rem;
+            color: #d1d5db; /* Gray-300 */
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .star-rating label:hover,
+        .star-rating label:hover ~ label,
+        .star-rating input:checked ~ label {
+            color: #f59e0b; /* Amber-500 */
+        }
+        .star-rating {
+            direction: rtl; /* To allow clicking from right to left (5 to 1) */
+            display: inline-block;
+        }
+        .star-rating > label {
+            float: none; /* Override default float behavior for rtl */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-6xl">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-indigo-700">All-India Local Intelligence (MongoDB)</h1>
+            <p class="text-gray-600 mt-2">Get real-time price and quality advice for India's regional products.</p>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+            <!-- Selection Panel (Col 1) -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="card bg-white p-6 border border-gray-200">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">1. Select Location</h2>
+                    <div class="space-y-4">
+                        <label for="regionSelect" class="block text-sm font-medium text-gray-700">Choose Region/City:</label>
+                        <select id="regionSelect" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 bg-white" onchange="handleRegionSelection()">
+                            <option value="" disabled selected>Loading data from server...</option>
+                        </select>
+                        <label for="productSelect" class="block text-sm font-medium text-gray-700 mt-4">Choose Product:</label>
+                        <select id="productSelect" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 bg-white" onchange="handleProductSelection()" disabled>
+                            <option value="" disabled selected>Select a region first</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Price Benchmarks Card -->
+                <div class="card bg-white p-6 border border-gray-200">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700" id="benchmarkHeader">Market Benchmark</h2>
+                    <div id="benchmarkDisplay" class="space-y-4">
+                        <p class="text-gray-500">Select a region and product to view the current market price range.</p>
+                    </div>
+                </div>
+
+                 <!-- Status and User Info -->
+                <div class="text-sm text-gray-500">
+                    <div id="status-message" class="mt-1 font-medium text-indigo-600">Loading initial state...</div>
+                    <p class="mt-2 text-xs text-red-500">
+                        <span class="font-bold">REQUIREMENT:</span> 'server.js' must be running on http://localhost:3000
+                    </p>
+                </div>
+            </div>
+
+            <!-- Comparison and Suggestion Panel (Col 2 & 3) -->
+            <div class="lg:col-span-2 space-y-6">
+                 <div class="card bg-white p-6 border border-gray-200">
+                    <h2 class="text-xl font-semibold mb-6 text-gray-700">2. Enter Price & Compare</h2>
+                    
+                    <div id="comparisonFormContainer" class="space-y-4 opacity-50 pointer-events-none transition duration-300">
+                        <label for="userPriceInput" class="block text-lg font-medium text-gray-700">Your Quoted Price (₹)</label>
+                        <input 
+                            type="number" 
+                            id="userPriceInput" 
+                            placeholder="e.g., 650" 
+                            class="w-full p-4 border-2 border-gray-300 rounded-lg text-2xl font-mono focus:ring-indigo-500 focus:border-indigo-500"
+                            min="1"
+                            oninput="comparePrice()"
+                            disabled
+                        >
+                        
+                        <div id="recommendationOutput" class="min-h-[100px] flex items-center justify-center p-4 text-center rounded-lg border-dashed border-2 border-gray-300">
+                            <p class="text-gray-500">Enter a price above to get a recommendation.</p>
+                        </div>
+
+                        <!-- Vendor Suggestion Box (Appears only if price is Expensive) -->
+                        <div id="vendorSuggestion" class="hidden p-4 mt-4 bg-purple-50 border border-purple-300 rounded-lg">
+                            <h3 class="text-lg font-semibold text-purple-800 flex items-center mb-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2m-9 0V3h4v2m-4 0h4m-1 5h1m2 0h-1m1-3h-2" />
+                                </svg>
+                                Find a Better Deal:
+                            </h3>
+                            <div id="bestVendorDetails" class="space-y-1">
+                                <!-- Details injected here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Rating Feature -->
+                 <div class="card bg-white p-6 border border-gray-200">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">3. Rate Your Experience (Shared Data)</h2>
+                    <p class="text-sm text-gray-500 mb-4">Your rating will instantly update the community's overall scores and vendor list.</p>
+                    <div id="ratingFeature" class="space-y-4 opacity-50 pointer-events-none">
+                        <label for="ratingVendor" class="block text-sm font-medium text-gray-700">Vendor Name (e.g., Gundappa Sweet Stall):</label>
+                        <input type="text" id="ratingVendor" class="w-full p-2 border border-gray-300 rounded-lg" placeholder="Enter shop name (New vendors will be added!)">
+                        
+                        <div class="flex space-x-8">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Taste Rating (1-5)</label>
+                                <div class="star-rating" data-target="taste">
+                                    <!-- Stars injected by JS -->
+                                </div>
+                                <input type="hidden" id="tasteRatingValue" value="0">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Quality Rating (1-5)</label>
+                                <div class="star-rating" data-target="quality">
+                                    <!-- Stars injected by JS -->
+                                </div>
+                                <input type="hidden" id="qualityRatingValue" value="0">
+                            </div>
+                        </div>
+
+                        <button onclick="submitRating()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg transition duration-150 mt-4">
+                            Submit Rating
+                        </button>
+                        <p id="ratingStatus" class="text-sm mt-2 text-center text-gray-600"></p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- APPLICATION STATE (Fetched from MongoDB API) ---
+        // These variables hold the shared, community-contributed data
+        let allBenchmarks = {}; 
+        let allVendors = [];
+        let allRatings = []; 
+        let currentRegion = '';
+        let currentProduct = '';
+        
+        // API Endpoints running on the local server.js
+        const API_URL = 'http://localhost:3000/api/data';
+        const RATING_SUBMIT_URL = 'http://localhost:3000/api/submit-rating';
+
+
+        // --- DATA LOADING (FETCH) ---
+
+        /**
+         * Fetches all shared data (benchmarks, vendors, ratings) from the Node.js API.
+         * This function is crucial for ensuring multi-user, real-time data display.
+         */
+        async function loadData() {
+            const statusElement = document.getElementById('status-message');
+            try {
+                statusElement.textContent = 'Fetching community data from server...';
+                const response = await fetch(API_URL);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                // Assign fetched data to global state
+                allBenchmarks = data.benchmarks; 
+                allVendors = data.vendors;
+                allRatings = data.ratings; 
+                
+                // Populate UI
+                populateRegionDropdown();
+                statusElement.textContent = `Data loaded! ${Object.keys(allBenchmarks).length} products available.`;
+                statusElement.className = 'mt-1 font-medium text-indigo-600';
+
+                // Re-evaluate display if a product is already selected
+                if (currentProduct && currentRegion) {
+                    // This ensures the vendor suggestions update immediately after a rating is submitted
+                    handleProductSelection(false); 
+                }
+
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                statusElement.textContent = 'Error: Failed to connect to local server (http://localhost:3000). Is server.js running?';
+                statusElement.className = 'mt-1 font-medium text-red-600';
+            }
+        }
+        
+        /**
+         * Populates the Region Dropdown based on fetched benchmarks.
+         */
+        function populateRegionDropdown() {
+            const uniqueRegions = [...new Set(Object.values(allBenchmarks).map(b => b.region))].sort();
+            const selectElement = document.getElementById('regionSelect');
+            selectElement.innerHTML = `<option value="" disabled selected>-- Select a Region --</option>`;
+            uniqueRegions.forEach(region => {
+                selectElement.insertAdjacentHTML('beforeend', `<option value="${region}">${region}</option>`);
+            });
+
+            // Re-select the current region if it exists after data reload
+            if (currentRegion) {
+                selectElement.value = currentRegion;
+            }
+        }
+
+
+        // --- UI HANDLERS AND COMPARISON LOGIC ---
+
+        window.handleRegionSelection = function() {
+            currentRegion = document.getElementById('regionSelect').value;
+            currentProduct = ''; 
+            
+            const productSelect = document.getElementById('productSelect');
+            productSelect.innerHTML = `<option value="" disabled selected>-- Select a Product --</option>`;
+            productSelect.disabled = true;
+
+            document.getElementById('benchmarkDisplay').innerHTML = '<p class="text-gray-500">Select a product to view the current market price range.</p>';
+            
+            if (currentRegion) {
+                const filteredProducts = Object.entries(allBenchmarks)
+                    .filter(([productName, benchmark]) => benchmark.region === currentRegion)
+                    .map(([productName, benchmark]) => productName); 
+
+                filteredProducts.sort().forEach(productName => {
+                    productSelect.insertAdjacentHTML('beforeend', `<option value="${productName}">${productName}</option>`);
+                });
+                
+                if (filteredProducts.length > 0) {
+                    productSelect.disabled = false;
+                }
+            }
+            
+            document.getElementById('comparisonFormContainer').classList.add('opacity-50', 'pointer-events-none');
+            document.getElementById('userPriceInput').disabled = true;
+            document.getElementById('vendorSuggestion').classList.add('hidden');
+        }
+
+        window.handleProductSelection = function(resetPriceInput = true) {
+            if (resetPriceInput) {
+                currentProduct = document.getElementById('productSelect').value;
+            }
+
+            const benchmarkHeader = document.getElementById('benchmarkHeader');
+            const benchmarkDisplay = document.getElementById('benchmarkDisplay');
+            const comparisonFormContainer = document.getElementById('comparisonFormContainer');
+            const userPriceInput = document.getElementById('userPriceInput');
+            
+            const benchmark = allBenchmarks[currentProduct];
+
+            if (!currentProduct || !benchmark) return;
+
+            // Enable form
+            comparisonFormContainer.classList.remove('opacity-50', 'pointer-events-none');
+            userPriceInput.disabled = false;
+            if (resetPriceInput) userPriceInput.focus();
+            
+            // Update Benchmark Display
+            const { average_price, ideal_range, unit, region } = benchmark;
+            benchmarkHeader.textContent = `Market Benchmark for ${currentProduct}`;
+            benchmarkDisplay.innerHTML = `
+                <div class="p-4 bg-indigo-50 rounded-lg border border-indigo-200">
+                    <p class="text-sm font-medium text-indigo-700">Region: <span class="font-bold">${region}</span></p>
+                    <p class="text-4xl font-extrabold text-indigo-800 mt-2">₹${average_price.toLocaleString('en-IN')}<span class="text-lg font-normal text-gray-500 ml-1">${unit}</span></p>
+                    <p class="text-sm text-gray-600 mt-2">Ideal Purchase Range: **₹${ideal_range[0].toLocaleString('en-IN')} - ₹${ideal_range[1].toLocaleString('en-IN')}**</p>
+                </div>
+            `;
+            
+            // Enable the rating feature
+            document.getElementById('ratingFeature').classList.remove('opacity-50', 'pointer-events-none');
+
+            comparePrice();
+        }
+
+        window.comparePrice = function() {
+            const priceInput = document.getElementById('userPriceInput');
+            const recommendationOutput = document.getElementById('recommendationOutput');
+            const vendorSuggestion = document.getElementById('vendorSuggestion');
+            
+            const userPrice = parseFloat(priceInput.value);
+            const benchmark = allBenchmarks[currentProduct];
+
+            vendorSuggestion.classList.add('hidden');
+
+            if (!currentProduct || !benchmark || isNaN(userPrice) || userPrice <= 0) {
+                recommendationOutput.className = 'min-h-[100px] flex items-center justify-center p-4 text-center rounded-lg border-dashed border-2 border-gray-300';
+                recommendationOutput.innerHTML = '<p class="text-gray-500">Enter a valid price to check the deal.</p>';
+                return;
+            }
+
+            const recommendation = getRecommendationStatus(userPrice, benchmark);
+
+            recommendationOutput.className = `min-h-[100px] card flex flex-col items-center justify-center p-6 text-center shadow-lg ${recommendation.class}`;
+            recommendationOutput.innerHTML = `
+                <div class="text-3xl font-extrabold">${recommendation.label}</div>
+                <p class="mt-2 text-base font-medium">${recommendation.message}</p>
+            `;
+            
+            if (recommendation.label === 'Expensive!') {
+                suggestAlternativeVendor();
+            }
+        }
+        
+        function getRecommendationStatus(price, benchmark) {
+            const [min, max] = benchmark.ideal_range;
+            const avg = benchmark.average_price;
+
+            if (price < min) {
+                return { 
+                    label: 'Good Buy!', 
+                    class: 'good-buy-bg', 
+                    message: `Price is ₹${(min - price).toLocaleString('en-IN')} below the ideal range minimum. Buy it now!` 
+                };
+            } else if (price > max) {
+                return { 
+                    label: 'Expensive!', 
+                    class: 'expensive-bg', 
+                    message: `Price is ₹${(price - max).toLocaleString('en-IN')} above the ideal range maximum. Consider an alternative shop.` 
+                };
+            } else if (price < avg) {
+                return { 
+                    label: 'Fair Price', 
+                    class: 'fair-price-bg', 
+                    message: 'A solid deal, slightly below the market average price. Proceed with purchase.' 
+                };
+            } else {
+                return { 
+                    label: 'Fair Price', 
+                    class: 'fair-price-bg', 
+                    message: 'Near or slightly above the average market price. Acceptable, but try negotiating.' 
+                };
+            }
+        }
+
+        /**
+         * Uses the ALL SHARED RATINGS to suggest the best-rated vendor for the selected product/region.
+         */
+        function suggestAlternativeVendor() {
+            const product = currentProduct;
+            const region = currentRegion;
+            const vendorSuggestion = document.getElementById('vendorSuggestion');
+            const bestVendorDetails = document.getElementById('bestVendorDetails');
+            
+            // Filter the global ratings array
+            const filteredRatings = allRatings.filter(r => r.region === region && r.product_name === product);
+
+            let bestVendor = null;
+            let highestScore = -1;
+
+            for (const rating of filteredRatings) {
+                // Calculate aggregated average scores
+                const avgTaste = rating.total_reviews > 0 ? (rating.total_taste_score / rating.total_reviews) : 0;
+                const avgQuality = rating.total_reviews > 0 ? (rating.total_quality_score / rating.total_reviews) : 0;
+                const overallScore = (avgTaste + avgQuality) / 2;
+
+                if (overallScore > highestScore) {
+                    highestScore = overallScore;
+                    // Find vendor details from the global vendor list (including newly added ones)
+                    const vendorData = allVendors.find(v => v.name === rating.vendor_name);
+                    
+                    bestVendor = {
+                        name: rating.vendor_name,
+                        location: vendorData?.location || 'Location Unknown (User Contributed)',
+                        avgTaste: avgTaste.toFixed(1),
+                        avgQuality: avgQuality.toFixed(1),
+                        totalReviews: rating.total_reviews,
+                        overallScore: overallScore.toFixed(1)
+                    };
+                }
+            }
+
+            if (bestVendor && bestVendor.totalReviews > 0) {
+                bestVendorDetails.innerHTML = `
+                    <p class="text-xl font-bold text-purple-900">${bestVendor.name}</p>
+                    <p class="text-sm text-gray-700">Location: ${bestVendor.location}</p>
+                    <div class="mt-2 flex space-x-4 text-sm font-semibold">
+                        <span class="text-amber-700">Taste: ${bestVendor.avgTaste}/5.0</span>
+                        <span class="text-green-700">Quality: ${bestVendor.avgQuality}/5.0</span>
+                        <span class="text-gray-500">(${bestVendor.totalReviews} reviews)</span>
+                    </div>
+                `;
+                vendorSuggestion.classList.remove('hidden');
+            } else {
+                bestVendorDetails.innerHTML = '<p class="text-sm text-gray-700">No highly-rated alternative vendors found for this product in the region.</p>';
+                vendorSuggestion.classList.remove('hidden'); 
+            }
+        }
+        
+        // --- RATING FEATURE LOGIC ---
+        
+        function renderStars(target) {
+            let html = '';
+            for (let i = 5; i >= 1; i--) {
+                html += `
+                    <input type="radio" id="${target}-${i}" name="${target}-rating" value="${i}" onclick="setRatingValue('${target}', ${i})">
+                    <label for="${target}-${i}">★</label>
+                `;
+            }
+            return html;
+        }
+
+        window.setRatingValue = function(target, value) {
+            document.getElementById(`${target}RatingValue`).value = value;
+        }
+
+        /**
+         * Submits the rating to the server. The server handles adding new vendors
+         * and aggregating scores. Crucially, it reloads all data on success.
+         */
+        window.submitRating = async function() {
+            const vendorName = document.getElementById('ratingVendor').value.trim();
+            const taste = parseInt(document.getElementById('tasteRatingValue').value, 10);
+            const quality = parseInt(document.getElementById('qualityRatingValue').value, 10);
+            const status = document.getElementById('ratingStatus');
+
+            if (!currentRegion || !currentProduct) {
+                status.textContent = 'Error: Please select a Region and Product first.';
+                status.className = 'text-sm mt-2 text-center text-red-600';
+                return;
+            }
+
+            if (!vendorName || taste === 0 || quality === 0) {
+                status.textContent = 'Error: Please enter the Vendor Name and both ratings.';
+                status.className = 'text-sm mt-2 text-center text-red-600';
+                return;
+            }
+            
+            status.textContent = 'Submitting rating...';
+            status.className = 'text-sm mt-2 text-center text-amber-600';
+
+            try {
+                // Send the rating data to the server API
+                const response = await fetch(RATING_SUBMIT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        vendorName,
+                        productName: currentProduct,
+                        region: currentRegion,
+                        taste,
+                        quality
+                    })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                     throw new Error(result.message || 'Failed to submit rating on the server.');
+                }
+                
+                // --- CRITICAL FOR MULTI-USER/SHARED DATA ---
+                // Reload all data from the MongoDB server to update the local state 
+                // with the new aggregated scores and the new vendor (if added).
+                await loadData();
+
+                // Clear form on success
+                document.getElementById('ratingVendor').value = '';
+                document.getElementById('tasteRatingValue').value = 0;
+                document.getElementById('qualityRatingValue').value = 0;
+                document.querySelectorAll('.star-rating input').forEach(input => input.checked = false);
+                
+                status.textContent = `Success! Your rating for ${vendorName} has been saved and is now shared with others.`;
+                status.className = 'text-sm mt-2 text-center text-indigo-600';
+
+            } catch (e) {
+                console.error("Submission failed: ", e);
+                status.textContent = `Error: ${e.message}`;
+                status.className = 'text-sm mt-2 text-center text-red-600';
+            }
+        }
+        
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            // Set up stars
+            document.querySelectorAll('.star-rating').forEach(el => {
+                el.innerHTML = renderStars(el.dataset.target);
+            });
+            
+            // Start loading data from the local API
+            loadData();
+        };
+
+    </script>
+</body>
+</html>

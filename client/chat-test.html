@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chat Test</title>
+    <style>
+        body { margin: 20px; font-family: Arial, sans-serif; }
+        #chat-form { margin-bottom: 20px; }
+        #response { white-space: pre-wrap; padding: 10px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h1>Chat Test Page</h1>
+    
+    <form id="chat-form">
+        <div>
+            <label for="prompt">Question:</label><br>
+            <textarea id="prompt" rows="3" style="width: 100%"></textarea>
+        </div>
+        <div>
+            <label for="context">Context:</label><br>
+            <textarea id="context" rows="3" style="width: 100%"></textarea>
+        </div>
+        <div>
+            <label for="source">Source:</label>
+            <select id="source">
+                <option value="auto">Auto (DB → Google → OTM)</option>
+                <option value="db">DB</option>
+                <option value="google">Google Places (live)</option>
+                <option value="otm">OpenTripMap (live)</option>
+            </select>
+        </div>
+        <button type="submit">Send</button>
+    </form>
+
+    <h3>Response:</h3>
+    <div id="response">No response yet...</div>
+
+    <script>
+        document.getElementById('chat-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const response = document.getElementById('response');
+            response.textContent = 'Loading...';
+            
+            try {
+                const res = await fetch('/api/places/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: document.getElementById('prompt').value,
+                        context: document.getElementById('context').value,
+                        source: document.getElementById('source').value
+                    })
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    response.textContent = data.text;
+                } else {
+                    response.textContent = `Error: ${data.message}`;
+                }
+            } catch (error) {
+                response.textContent = `Failed to connect: ${error.message}`;
+                console.error('Chat request failed:', error);
+            }
+        });
+    </script>
+</body>
+</html>
